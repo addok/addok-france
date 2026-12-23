@@ -39,7 +39,7 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/etalab/addok-france"
+Homepage = "https://github.com/addok/addok-france"
 
 [project.entry-points."addok.ext"]
 france = "addok_france"
