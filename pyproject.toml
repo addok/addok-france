@@ -34,6 +34,7 @@ dev = [
     "pytest-cov~=7.1",
     "build~=1.2",
     "twine==7.0.0",
+    "ruff~=0.17.8",
 ]
 
 [project.urls]
@@ -50,3 +51,12 @@ exclude = ["tests*", "venv*", ".venv*", "build*", "dist*"]
 
 [tool.pytest.ini_options]
 addopts = "-x"
+
+[tool.ruff.lint]
+# Errors only, no style rules: pyflakes, bugbear, syntax errors and bare
+# excepts. The same as addok.
+select = ["F", "B", "E9", "E722"]
+ignore = [
+    "B028",  # warnings.warn without stacklevel: no caller to point to
+    "B904",  # raise without from inside except: only changes tracebacks
+]

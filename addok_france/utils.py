@@ -181,7 +181,7 @@ def glue_ordinal(tokens):
 def flag_housenumber(tokens):
     # Only keep first match (avoid noise in the middle of the search query).
     found = False
-    for previous, token, next_ in neighborhood(tokens):
+    for _, token, next_ in neighborhood(tokens):
         if (
             (token.is_first or (next_ and TYPES_PATTERN.match(next_)))
             and NUMBER_PATTERN.match(token)
