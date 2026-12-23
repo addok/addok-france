@@ -3,6 +3,7 @@ import json
 import pytest
 
 from addok.batch import process_documents
+from addok.config import config
 from addok.core import search, Result
 from addok.ds import get_document
 from addok.helpers.text import Token
@@ -358,8 +359,10 @@ def test_match_housenumber(input, expected):
         assert result.housenumber == expected
 
 
-def test_match_housenumber_with_multiple_tokens(config):
-    config.SYNONYMS = {'18': 'dix huit'}
+def test_match_housenumber_with_multiple_tokens(monkeypatch):
+    # Not with the config fixture: with addok 1.3.2, it fails to restore the
+    # setting on pytest 9.
+    monkeypatch.setitem(config, 'SYNONYMS', {'18': 'dix huit'})
     doc = {
         'id': 'xxxx',
         '_id': 'yyyy',
