@@ -27,14 +27,20 @@ jobs:
         make lint
 
   test:
+    name: "test (${{ matrix.python-version }}${{ matrix.redis-version != 'latest' && format(', Redis {0}', matrix.redis-version) || '' }})"
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ['3.10', '3.14']
+        python-version: ['3.10', '3.11', '3.12', '3.13', '3.14', '3.15']
+        redis-version: ['latest']
+        include:
+          # Oldest Redis supported by addok.
+          - python-version: '3.13'
+            redis-version: '7.2'
       fail-fast: false
     services:
       redis:
-        image: redis
+        image: redis:${{ matrix.redis-version }}
         options:
           --health-cmd "redis-cli ping" --health-interval 10s --health-timeout 5s
           --health-retries 5
