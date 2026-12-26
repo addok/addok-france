@@ -132,6 +132,10 @@ def test_clean_query(input, expected):
      "8 lotissement les Pins 35400 Saint-Malo"),
     ("SCI Dupont 8 résidence les Pins 35400 Saint-Malo",
      "8 résidence les Pins 35400 Saint-Malo"),
+    ("SARL Dupont 208 stretta di a funtana 20167 Alata",
+     "208 stretta di a funtana 20167 Alata"),
+    ("SARL Dupont 12 petite rue 35400 Saint-Malo",
+     "12 petite rue 35400 Saint-Malo"),
     # A year is not a housenumber.
     ("rue du 8 mai 1945 mont 35400 Saint-Malo",
      "rue du 8 mai 1945 mont 35400 Saint-Malo"),
@@ -344,9 +348,33 @@ def test_flag_housenumber_but_not_a_date(query, expected):
     ('cami', True),
     ('camin', True),
     ('carrer', True),
+    ('carriera', True),
+    ('streat', True),
+    ('karrika', True),
+    # Corsican types
+    ('strada', True),
+    ('stretta', True),
+    ('stritta', True),
+    ('carrughju', True),
+    ('piazza', True),
+    # Words before a type
+    ('petite', True),
+    ('vieille', True),
+    ('haute', True),
+    # Places
+    ('village', True),
+    ('vge', True),
+    ('moulin', True),
+    ('château', True),
+    ('cités', True),
+    ('résidences', True),
     # Negative cases - should NOT match
+    ('a', False),
+    ('u', False),
     ('lieux', False),
-    ('village', False),
+    # Often follow the number of a flat, not a housenumber.
+    ('escalier', False),
+    ('immeuble', False),
     ('chez', False),
     ('xyz', False),
     ('abc', False),
@@ -452,13 +480,15 @@ def test_match_housenumber(input, expected):
 @pytest.mark.parametrize("name,numbers,typed,expected", [
     # The letter begins the name.
     ("L'Allée", ["47"], "47 l'allée", "47"),
+    ("A Traversa", ["30"], "30 a traversa", "30"),
+    ("U Carrughju", ["30"], "30 u carrughju", "30"),
+    ("Rue Haute", ["12"], "12 r haute", "12"),
     ("L’Allée", ["47"], "47 l allee", "47"),
     ("Rue Grande", ["12"], "12 r grande", "12"),
     (["Rue Grande", "Grand Chemin"], ["12"], "12 r grande", "12"),
     # Not this number of the street, or no number at all.
     ("L'Allée", ["46"], "47 l'allée", None),
     ("L'Allée", [], "47 l'allée", None),
-    ("A Traversa", ["30"], "30 a traversa", "30"),
     # The letter is the end of the number.
     ("A Traversa", ["30", "30A"], "30 a traversa", "30A"),
     ("La Croix", ["12", "12A"], "12 a la croix", "12A"),
