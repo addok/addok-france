@@ -193,10 +193,13 @@ def glue_ordinal(tokens):
             # the street name may have no type ("12 bis la croix").
             # Single letters are ambiguous ("241 r de" means "rue"), so
             # they must be followed by a type or nothing. Except "b", which
-            # is a common way to write "bis" and hardly ever begins a name.
+            # is a common way to write "bis" and hardly ever begins a name,
+            # and "a", the most common letter, after the first number only:
+            # elsewhere it may mean "à" ("rue du 8 mai 1945 à Paris").
             if ORDINAL_PATTERN.match(token) and (
                 len(token) > 1
                 or token.lower() == "b"
+                or (token.lower() == "a" and previous.is_first)
                 or not next_
                 or TYPES_PATTERN.match(next_)
             ):

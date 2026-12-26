@@ -150,12 +150,17 @@ def test_extract_address(input, expected):
     (['4', 'quater', 'hent', 'meur'], ['4quater', 'hent', 'meur']),
     (['12', 'b', 'la', 'croix'], ['12b', 'la', 'croix']),
     (['12', 'B', 'la', 'croix'], ['12B', 'la', 'croix']),
+    # So is "a" after the first number.
+    (['12', 'a', 'la', 'croix'], ['12a', 'la', 'croix']),
+    (['12', 'A', 'traversa'], ['12A', 'traversa']),
+    (['rue', 'du', '8', 'mai', '1945', 'a', 'paris'],
+     ['rue', 'du', '8', 'mai', '1945', 'a', 'paris']),
     # Other single letters need a street type (or nothing) after them.
     (['12', 'l', 'oree', 'du', 'bois'], ['12', 'l', 'oree', 'du', 'bois']),
     (['120', 'r', 'renard'], ['120', 'r', 'renard']),
 ])
 def test_glue_ordinal(inputs, expected):
-    tokens = [Token(input_) for input_ in inputs]
+    tokens = [Token(input_, position=i) for i, input_ in enumerate(inputs)]
     assert list(glue_ordinal(tokens)) == expected
 
 
@@ -416,7 +421,10 @@ def test_match_housenumber(input, expected):
     # Not this number of the street, or no number at all.
     ("L'Allée", ["46"], "47 l'allée", None),
     ("L'Allée", [], "47 l'allée", None),
+    ("A Traversa", ["30"], "30 a traversa", "30"),
     # The letter is the end of the number.
+    ("A Traversa", ["30", "30A"], "30 a traversa", "30A"),
+    ("La Croix", ["12", "12A"], "12 a la croix", "12A"),
     ("L'Allée", ["47", "47L"], "47 l'allée", "47L"),
     ("Allée des Lilas", ["47", "47L"], "47 l allée des lilas", "47L"),
     ("Rue Grande", ["12", "12R"], "12 r rue grande", "12R"),
