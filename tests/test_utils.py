@@ -138,6 +138,17 @@ def test_extract_address(input, expected):
     (['241', 'r', 'rue'], ['241r', 'rue']),
     (['place', 'des', 'terreaux'], ['place', 'des', 'terreaux']),
     (['rue', 'du', 'bis'], ['rue', 'du', 'bis']),
+    # Ordinal words are glued whatever follows (lieux-dits, untyped names…).
+    (['8', 'bis', 'rampe', 'saint', 'martin'], ['8bis', 'rampe', 'saint', 'martin']),
+    (['12', 'bis', 'la', 'croix'], ['12bis', 'la', 'croix']),
+    (['1', 'ter', 'lieu', 'dit', 'goujon'], ['1ter', 'lieu', 'dit', 'goujon']),
+    (['62', 'bis', 'zone', 'industrielle'], ['62bis', 'zone', 'industrielle']),
+    (['4', 'quater', 'hent', 'meur'], ['4quater', 'hent', 'meur']),
+    (['12', 'b', 'la', 'croix'], ['12b', 'la', 'croix']),
+    (['12', 'B', 'la', 'croix'], ['12B', 'la', 'croix']),
+    # Other single letters need a street type (or nothing) after them.
+    (['12', 'l', 'oree', 'du', 'bois'], ['12', 'l', 'oree', 'du', 'bois']),
+    (['120', 'r', 'renard'], ['120', 'r', 'renard']),
 ])
 def test_glue_ordinal(inputs, expected):
     tokens = [Token(input_) for input_ in inputs]
@@ -294,6 +305,10 @@ def test_fold_ordinal(input, expected):
     ('00009', '9'),
     ('02230', '02230'),  # Do not affect postcodes.
     ('0', '0'),
+    ('0003bis', '3bis'),
+    ('0003B rue des lilas', '3B rue des lilas'),
+    ('0003 bis', '3 bis'),
+    ('02230bis', '02230bis'),
 ])
 def test_remove_leading_zeros(input, expected):
     assert remove_leading_zeros(input) == expected
@@ -429,6 +444,30 @@ def test_make_labels(config):
         '1 bis rue des Lilas',
         'rue des Lilas'
     ]
+
+
+@pytest.mark.parametrize("typed", ["3b", "3 b", "3bis", "3 bis", "3 BIS"])
+@pytest.mark.parametrize("stored", ["3b", "3B", "3bis", "3 bis"])
+@pytest.mark.parametrize("autocomplete", [True, False])
+def test_spelling_of_the_ordinal_does_not_lower_the_score(
+    typed, stored, autocomplete
+):
+    doc = {
+        "id": "xxxx",
+        "_id": "yyyy",
+        "type": "street",
+        "name": "rue des Lilas",
+        "city": "Paris",
+        "postcode": "75010",
+        "lat": "49.32545",
+        "lon": "4.2565",
+        "housenumbers": {stored: {"lat": "48.325451", "lon": "2.25651"}},
+    }
+    process_documents(json.dumps(doc))
+    address = "rue des Lilas 75010 Paris"
+    result = search(f"{typed} {address}", autocomplete=autocomplete)[0]
+    assert str(result) == f"{stored} {address}"
+    assert result.str_distance >= config.MATCH_THRESHOLD
 
 
 def test_make_labels_merged_cities(config):

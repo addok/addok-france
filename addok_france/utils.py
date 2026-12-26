@@ -104,6 +104,13 @@ TYPES_PATTERN = re.compile(r"\b(" + TYPES_REGEX + r")\b", flags=re.IGNORECASE)
 FOLD_PATTERN = re.compile(r"^(\d{1,4})(" + ORDINAL_REGEX + ")$", flags=re.IGNORECASE)
 
 
+# Match number with leading zeros, maybe glued to its ordinal (for example "0003",
+# "0003bis"). Limit digits from 1 to 3 in order to avoid processing postcodes.
+LEADING_ZEROS_PATTERN = re.compile(
+    r"\b0+(\d{1,3}(" + ORDINAL_REGEX + r")?)\b", flags=re.IGNORECASE
+)
+
+
 # Match number once cleaned by glue_ordinal and fold_ordinal (for example
 # "6b", "234t"…)
 NUMBER_PATTERN = re.compile(r"\b\d{1,4}[a-z]?\b", flags=re.IGNORECASE)
@@ -164,9 +171,16 @@ def glue_ordinal(tokens):
             previous = token
             continue
         if previous is not None:
-            # Matches "bis" either followed by a type or nothing.
+            # Ordinal words ("bis", "ter"…) are glued whatever follows, as
+            # the street name may have no type ("12 bis la croix").
+            # Single letters are ambiguous ("241 r de" means "rue"), so
+            # they must be followed by a type or nothing. Except "b", which
+            # is a common way to write "bis" and hardly ever begins a name.
             if ORDINAL_PATTERN.match(token) and (
-                not next_ or TYPES_PATTERN.match(next_)
+                len(token) > 1
+                or token.lower() == "b"
+                or not next_
+                or TYPES_PATTERN.match(next_)
             ):
                 raw = "{} {}".format(previous, token)
                 # Space removed to maximize chances to get a hit.
@@ -205,9 +219,8 @@ def fold_ordinal(s):
 
 
 def remove_leading_zeros(s):
-    """0003 => 3."""
-    # Limit digits from 1 to 3 in order to avoid processing postcodes.
-    return re.sub(r"\b0+(\d{1,3})\b", r"\g<1>", s, flags=re.IGNORECASE)
+    """0003 => 3, 0003bis => 3bis."""
+    return LEADING_ZEROS_PATTERN.sub(r"\g<1>", s)
 
 
 def make_labels(helper, result):
@@ -224,16 +237,24 @@ def make_labels(helper, result):
     if result.labels:
         return
     housenumber = getattr(result, "housenumber", None)
+    housenumbers = [housenumber] if housenumber else []
+    # "3 bis" in the query matches "3b" in the data: it is the same number, so
+    # its spelling must not lower the score. Also add the number as typed (there
+    # is none in reverse).
+    if housenumber and getattr(helper, "housenumbers", None):
+        typed = helper.housenumbers[0].raw
+        if typed != housenumber:
+            housenumbers.insert(0, typed)
 
     def add(labels, label):
         """
         Add a label to the list, with insert(0) for priority ordering.
-        If housenumber is present, also adds the housenumber variant.
+        If housenumber is present, also adds the housenumber variants. The one
+        written as in the data comes first, as the first label is displayed.
         """
         labels.insert(0, label)
-        if housenumber:
-            label = "{} {}".format(housenumber, label)
-            labels.insert(0, label)
+        for number in housenumbers:
+            labels.insert(0, "{} {}".format(number, label))
 
     # Support both single city (string) and merged municipalities (list)
     raw_city = result._rawattr("city")
