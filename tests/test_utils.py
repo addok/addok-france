@@ -120,6 +120,18 @@ def test_clean_query(input, expected):
      "14 mail des bordelais bordeaux"),
     ("SCI Les Vignes 3 lieu-dit Goujon 33710 Lansac",
      "3 lieu-dit Goujon 33710 Lansac"),
+    # The number of the way comes before the one of a building or of a post
+    # office box, whose place has a name too.
+    ("Bât 3 résidence les Pins 12 rue des Lilas 35400 Saint-Malo",
+     "12 rue des Lilas 35400 Saint-Malo"),
+    ("SARL Dupont BP 123 ZA du Moulin 12 rue des Lilas 35400 Saint-Malo",
+     "12 rue des Lilas 35400 Saint-Malo"),
+    ("SARL Dupont BP 123 ZA du Moulin 35400 Saint-Malo",
+     "SARL Dupont BP 123 ZA du Moulin 35400 Saint-Malo"),
+    ("SARL Dupont CS 1234 ZA du Moulin 8 lotissement les Pins 35400 Saint-Malo",
+     "8 lotissement les Pins 35400 Saint-Malo"),
+    ("SCI Dupont 8 résidence les Pins 35400 Saint-Malo",
+     "8 résidence les Pins 35400 Saint-Malo"),
 ])
 def test_extract_address(input, expected):
     assert extract_address(input) == expected

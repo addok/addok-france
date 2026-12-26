@@ -3,87 +3,93 @@ import re
 from addok.helpers.index import preprocess
 from addok.helpers.text import ascii
 
-TYPES = [
-    "aer(odrome)?",
+# Types of ways: they come before the types of places when an address has both,
+# see extract_address.
+WAYS = [
     "all([ée]es?)?",
     "anc(ien(ne)?)?",
     "av(enue)?",
     "b(oulevar|l?v?)?d",
     "b(ou)?cle",
     "ber(ges?)?",
-    "bois",
     "cami(n)?",
     "carrer",
-    "c(en)?tre",
     "corniche",
     "c(ou)?rs?",
     "c[ôo]te",
     "carr?(efour)?",
-    "ch(am)?p",
     "chauss[ée]e",
     "che?(m(in)?)?",
-    "cit[ée]",
-    "clos",
     "desserte",
     "devi(ation)?",
     "dig(ue)?",
-    "dom(aine)?",
     "embr(anchement)?",
     "espl?(anade)?",
-    "eta?ng",
-    "éta?ng",
     "f(aubour|b|bour)?g",
     "giratoire",
     "gr(ande?)?",
     "gr(e|es|s)?",
-    "ham(eau)?",
     "hent",
     "imp(asse)?",
     "j[ée]?t[ée]e",
-    "jard(in)?",
-    "ld",
-    "lieu([- ]?dit)?",
-    "lieudit",
-    "l[ôo]t(issement)?",
     "mail",
-    "mont",
     "mont[ée]e",
     "p(arvis|rvs?|vr)?",
     "p(asserel|l)?le",
     "p(lace)?tte",
     "p(or)?te",
-    "parc",
     "pas(se)?",
     "pass(age)?",
     "pl(ace)?",
     "pont",
     "porte",
-    "pr[ée]",
     "pro?m(enade)?",
-    "q(uart(ier)?|ua|rt(ier)?)",
     "qu?(ai)?",
     "rampe",
     "r(ou)?te",
     "r(uel|l)?le",
     "r(ue)?",
-    "r[ée]s(idence)?",
     "rd?pt",
     "rocade",
     "rond[- ]point",
     "sent(e|ier)",
     "squ?(are)?",
     "t(erra)?sse",
-    "taillis",
     "trav(erse)?",
     "tunn?(el)?",
     "venelle",
-    "v(il|l)?la",
     "via",
     "viad(uc)?",
     "voie",
+]
+# Types of places, which may have housenumbers of their own.
+PLACES = [
+    "aer(odrome)?",
+    "bois",
+    "c(en)?tre",
+    "ch(am)?p",
+    "cit[ée]",
+    "clos",
+    "dom(aine)?",
+    "eta?ng",
+    "éta?ng",
+    "ham(eau)?",
+    "jard(in)?",
+    "ld",
+    "lieu([- ]?dit)?",
+    "lieudit",
+    "l[ôo]t(issement)?",
+    "mont",
+    "parc",
+    "pr[ée]",
+    "q(uart(ier)?|ua|rt(ier)?)",
+    "r[ée]s(idence)?",
+    "taillis",
+    "v(il|l)?la",
     "z(one|a|ac|i)",
     "[îi]lot",
 ]
+TYPES = WAYS + PLACES
 TYPES_REGEX = "|".join(TYPES)
 ORDINAL_REGEX = "bis|ter|quater|quinquies|sexies|[a-z]"
 
@@ -95,17 +101,26 @@ FOLD = {
     "sexies": "s",
 }
 
+# Words followed by a number that is not a housenumber ("BP 12 ZA du Moulin").
+BOXES = ["bp", r"b\.p\.", "cs", "tsa", "cidex"]
+
+
+def not_after(words):
+    return "".join(rf"(?<!\b{word} )" for word in words)
+
+
+def address_pattern(types, before=""):
+    return re.compile(
+        rf"{before}\b\d{{1,4}}( *({ORDINAL_REGEX}))?,? +({'|'.join(types)}) .*",
+        flags=re.IGNORECASE,
+    )
+
+
 # Try to match address pattern when the search string contains extra info (for
 # example "22 rue des Fleurs 59350 Lille" will be extracted from
 # "XYZ Ets bâtiment B 22 rue des Fleurs 59350 Lille Cedex 23").
-EXTRACT_ADDRESS_PATTERN = re.compile(
-    r"(\b\d{1,4}( *("
-    + ORDINAL_REGEX
-    + "))?,? +("
-    + TYPES_REGEX
-    + r") .*(\d{5})?).*",  # noqa
-    flags=re.IGNORECASE,
-)
+WAY_ADDRESS_PATTERN = address_pattern(WAYS)
+PLACE_ADDRESS_PATTERN = address_pattern(PLACES, before=not_after(BOXES))
 
 # Match "bis", "ter", "b", etc.
 ORDINAL_PATTERN = re.compile(r"\b(" + ORDINAL_REGEX + r")\b", flags=re.IGNORECASE)
@@ -158,7 +173,9 @@ def clean_query(q):
 
 
 def extract_address(q):
-    m = EXTRACT_ADDRESS_PATTERN.search(q)
+    # The number of a way comes first: in "Bât 3 résidence les Pins 22 rue des
+    # Fleurs", 3 is the building.
+    m = WAY_ADDRESS_PATTERN.search(q) or PLACE_ADDRESS_PATTERN.search(q)
     return m.group() if m else q
 
 
