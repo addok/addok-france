@@ -446,6 +446,30 @@ def test_make_labels(config):
     ]
 
 
+@pytest.mark.parametrize("typed", ["3b", "3 b", "3bis", "3 bis", "3 BIS"])
+@pytest.mark.parametrize("stored", ["3b", "3B", "3bis", "3 bis"])
+@pytest.mark.parametrize("autocomplete", [True, False])
+def test_spelling_of_the_ordinal_does_not_lower_the_score(
+    typed, stored, autocomplete
+):
+    doc = {
+        "id": "xxxx",
+        "_id": "yyyy",
+        "type": "street",
+        "name": "rue des Lilas",
+        "city": "Paris",
+        "postcode": "75010",
+        "lat": "49.32545",
+        "lon": "4.2565",
+        "housenumbers": {stored: {"lat": "48.325451", "lon": "2.25651"}},
+    }
+    process_documents(json.dumps(doc))
+    address = "rue des Lilas 75010 Paris"
+    result = search(f"{typed} {address}", autocomplete=autocomplete)[0]
+    assert str(result) == f"{stored} {address}"
+    assert result.str_distance >= config.MATCH_THRESHOLD
+
+
 def test_make_labels_merged_cities(config):
     """Test labels generation for addresses in merged municipalities."""
     doc = {

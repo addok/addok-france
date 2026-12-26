@@ -237,16 +237,24 @@ def make_labels(helper, result):
     if result.labels:
         return
     housenumber = getattr(result, "housenumber", None)
+    housenumbers = [housenumber] if housenumber else []
+    # "3 bis" in the query matches "3b" in the data: it is the same number, so
+    # its spelling must not lower the score. Also add the number as typed (there
+    # is none in reverse).
+    if housenumber and getattr(helper, "housenumbers", None):
+        typed = helper.housenumbers[0].raw
+        if typed != housenumber:
+            housenumbers.insert(0, typed)
 
     def add(labels, label):
         """
         Add a label to the list, with insert(0) for priority ordering.
-        If housenumber is present, also adds the housenumber variant.
+        If housenumber is present, also adds the housenumber variants. The one
+        written as in the data comes first, as the first label is displayed.
         """
         labels.insert(0, label)
-        if housenumber:
-            label = "{} {}".format(housenumber, label)
-            labels.insert(0, label)
+        for number in housenumbers:
+            labels.insert(0, "{} {}".format(number, label))
 
     # Support both single city (string) and merged municipalities (list)
     raw_city = result._rawattr("city")
