@@ -16,4 +16,5 @@ glue_ordinal = utils.glue_ordinal
 fold_ordinal = yielder(utils.fold_ordinal)
 flag_housenumber = utils.flag_housenumber
 make_labels = utils.make_labels
+match_housenumber_before_letter = utils.match_housenumber_before_letter
 remove_leading_zeros = yielder(utils.remove_leading_zeros)

@@ -1,5 +1,8 @@
 import re
 
+from addok.helpers.index import preprocess
+from addok.helpers.text import ascii
+
 TYPES = [
     "aer(odrome)?",
     "all([ée]es?)?",
@@ -127,6 +130,9 @@ LEADING_ZEROS_PATTERN = re.compile(
 # "6b", "234t"…)
 NUMBER_PATTERN = re.compile(r"\b\d{1,4}[a-z]?\b", flags=re.IGNORECASE)
 
+# Match number + single letter typed apart (for example "30 a").
+NUMBER_AND_LETTER_PATTERN = re.compile(r"(\d{1,4}) ([a-z])", flags=re.IGNORECASE)
+
 CLEAN_PATTERNS = (
     (r"([\d]{5})", r" \1 "),
     (r"(^| )(b\.?p\.?|cs|tsa|cidex) *(n(o|°|) *|)[\d]+ *", r"\1"),
@@ -233,6 +239,39 @@ def fold_ordinal(s):
 def remove_leading_zeros(s):
     """0003 => 3, 0003bis => 3bis."""
     return LEADING_ZEROS_PATTERN.sub(r"\g<1>", s)
+
+
+def match_housenumber_before_letter(helper, result):
+    """
+    Match the number 30 when "30 a traversa" is typed and the street is "A
+    Traversa": the letter begins the name, it is not the end of the number. But if
+    the street has a number 30A, it is the one wanted.
+
+    "r" also stands for "rue": "12 r grande" is the number 12 of "Rue Grande".
+
+    It must run before addok.helpers.results.match_housenumber, which removes the
+    results without a matching number when only housenumbers are wanted.
+    """
+    if not helper.check_housenumber or len(helper.housenumbers) != 1:
+        return
+    typed = helper.housenumbers[0]
+    match = NUMBER_AND_LETTER_PATTERN.fullmatch(typed.raw)
+    if not match or typed in result.housenumbers:
+        return
+    number, letter = match.groups()
+    beginning = "r(ue)?" if letter.lower() == "r" else letter
+    names = result._rawattr("name")
+    if not isinstance(names, (list, tuple)):
+        names = [names]
+    if not any(re.match(rf"{beginning}\b", ascii(name), re.IGNORECASE) for name in names):
+        return
+    # Same processing as in addok.helpers.index.prepare_housenumbers.
+    number = "".join(preprocess(number))
+    if number in result.housenumbers:
+        data = result.housenumbers[number]
+        result.housenumber = data.pop("raw")
+        result.type = "housenumber"
+        result.update(data)
 
 
 def make_labels(helper, result):

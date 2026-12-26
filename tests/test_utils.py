@@ -407,6 +407,49 @@ def test_match_housenumber(input, expected):
         assert result.housenumber == expected
 
 
+@pytest.mark.parametrize("name,numbers,typed,expected", [
+    # The letter begins the name.
+    ("L'Allée", ["47"], "47 l'allée", "47"),
+    ("L’Allée", ["47"], "47 l allee", "47"),
+    ("Rue Grande", ["12"], "12 r grande", "12"),
+    (["Rue Grande", "Grand Chemin"], ["12"], "12 r grande", "12"),
+    # Not this number of the street, or no number at all.
+    ("L'Allée", ["46"], "47 l'allée", None),
+    ("L'Allée", [], "47 l'allée", None),
+    # The letter is the end of the number.
+    ("L'Allée", ["47", "47L"], "47 l'allée", "47L"),
+    ("Allée des Lilas", ["47", "47L"], "47 l allée des lilas", "47L"),
+    ("Rue Grande", ["12", "12R"], "12 r rue grande", "12R"),
+    # The street does not have it, and its name does not begin with the letter.
+    ("Allée des Lilas", ["47"], "47 l allée des lilas", None),
+    ("L'Allée", ["47"], "47l l'allée", None),
+])
+@pytest.mark.parametrize("filters", [{}, {"type": "housenumber"}])
+def test_letter_after_the_number_may_begin_the_name(
+    name, numbers, typed, expected, filters
+):
+    doc = {
+        'id': 'xxxx',
+        '_id': 'yyyy',
+        'type': 'street',
+        'name': name,
+        'city': 'Troyes',
+        'lat': '49.32545',
+        'lon': '4.2565',
+    }
+    if numbers:
+        doc['housenumbers'] = {
+            number: {'lat': '48.325451', 'lon': '2.25651'} for number in numbers
+        }
+    process_documents(json.dumps(doc))
+    results = search(typed, **filters)
+    if expected:
+        assert results[0].housenumber == expected
+        assert results[0].type == "housenumber"
+    else:
+        assert not any(result.housenumber for result in results)
+
+
 def test_match_housenumber_with_multiple_tokens(monkeypatch):
     # Not with the config fixture: with addok 1.3.2, it fails to restore the
     # setting on pytest 9.
