@@ -104,6 +104,13 @@ TYPES_PATTERN = re.compile(r"\b(" + TYPES_REGEX + r")\b", flags=re.IGNORECASE)
 FOLD_PATTERN = re.compile(r"^(\d{1,4})(" + ORDINAL_REGEX + ")$", flags=re.IGNORECASE)
 
 
+# Match number with leading zeros, maybe glued to its ordinal (for example "0003",
+# "0003bis"). Limit digits from 1 to 3 in order to avoid processing postcodes.
+LEADING_ZEROS_PATTERN = re.compile(
+    r"\b0+(\d{1,3}(" + ORDINAL_REGEX + r")?)\b", flags=re.IGNORECASE
+)
+
+
 # Match number once cleaned by glue_ordinal and fold_ordinal (for example
 # "6b", "234t"…)
 NUMBER_PATTERN = re.compile(r"\b\d{1,4}[a-z]?\b", flags=re.IGNORECASE)
@@ -212,9 +219,8 @@ def fold_ordinal(s):
 
 
 def remove_leading_zeros(s):
-    """0003 => 3."""
-    # Limit digits from 1 to 3 in order to avoid processing postcodes.
-    return re.sub(r"\b0+(\d{1,3})\b", r"\g<1>", s, flags=re.IGNORECASE)
+    """0003 => 3, 0003bis => 3bis."""
+    return LEADING_ZEROS_PATTERN.sub(r"\g<1>", s)
 
 
 def make_labels(helper, result):

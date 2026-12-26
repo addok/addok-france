@@ -305,6 +305,10 @@ def test_fold_ordinal(input, expected):
     ('00009', '9'),
     ('02230', '02230'),  # Do not affect postcodes.
     ('0', '0'),
+    ('0003bis', '3bis'),
+    ('0003B rue des lilas', '3B rue des lilas'),
+    ('0003 bis', '3 bis'),
+    ('02230bis', '02230bis'),
 ])
 def test_remove_leading_zeros(input, expected):
     assert remove_leading_zeros(input) == expected
