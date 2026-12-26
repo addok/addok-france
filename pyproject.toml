@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=65.0"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -16,29 +16,30 @@ classifiers = [
     "Intended Audience :: Developers",
     "Topic :: Scientific/Engineering :: GIS",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
 ]
 keywords = ["addok", "geocoding", "france", "plugin"]
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 dependencies = [
     "addok",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "pytest~=8.3",
-    "pytest-cov~=6.1",
+    "pytest~=9.2",
+    "pytest-cov~=7.1",
     "build~=1.2",
-    "twine==6.1.0",
+    "twine==7.0.0",
+    "ruff~=0.17.8",
 ]
 
 [project.urls]
-Homepage = "https://github.com/etalab/addok-france"
+Homepage = "https://github.com/addok/addok-france"
 
 [project.entry-points."addok.ext"]
 france = "addok_france"
@@ -51,3 +52,12 @@ exclude = ["tests*", "venv*", ".venv*", "build*", "dist*"]
 
 [tool.pytest.ini_options]
 addopts = "-x"
+
+[tool.ruff.lint]
+# Errors only, no style rules: pyflakes, bugbear, syntax errors and bare
+# excepts. The same as addok.
+select = ["F", "B", "E9", "E722"]
+ignore = [
+    "B028",  # warnings.warn without stacklevel: no caller to point to
+    "B904",  # raise without from inside except: only changes tracebacks
+]

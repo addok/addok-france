@@ -88,7 +88,7 @@ EXTRACT_ADDRESS_PATTERN = re.compile(
     + ORDINAL_REGEX
     + "))?,? +("
     + TYPES_REGEX
-    + ") .*(\d{5})?).*",  # noqa
+    + r") .*(\d{5})?).*",  # noqa
     flags=re.IGNORECASE,
 )
 
@@ -184,7 +184,7 @@ def glue_ordinal(tokens):
 def flag_housenumber(tokens):
     # Only keep first match (avoid noise in the middle of the search query).
     found = False
-    for previous, token, next_ in neighborhood(tokens):
+    for _, token, next_ in neighborhood(tokens):
         if (
             (token.is_first or (next_ and TYPES_PATTERN.match(next_)))
             and NUMBER_PATTERN.match(token)
@@ -210,7 +210,7 @@ def fold_ordinal(s):
 def remove_leading_zeros(s):
     """0003 => 3."""
     # Limit digits from 1 to 3 in order to avoid processing postcodes.
-    return re.sub(r"\b0+(\d{1,3})\b", "\g<1>", s, flags=re.IGNORECASE)
+    return re.sub(r"\b0+(\d{1,3})\b", r"\g<1>", s, flags=re.IGNORECASE)
 
 
 def make_labels(helper, result):
