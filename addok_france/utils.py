@@ -104,14 +104,33 @@ FOLD = {
 # Words followed by a number that is not a housenumber ("BP 12 ZA du Moulin").
 BOXES = ["bp", r"b\.p\.", "cs", "tsa", "cidex"]
 
+# Four digits after a month are a year: "rue du 8 mai 1945 Mont-de-Marsan".
+MONTHS = [
+    "janvier",
+    "f[ée]vrier",
+    "mars",
+    "avril",
+    "mai",
+    "juin",
+    "juillet",
+    "ao[ûu]t",
+    "septembre",
+    "octobre",
+    "novembre",
+    "d[ée]cembre",
+]
+MONTHS_PATTERN = re.compile("|".join(MONTHS), flags=re.IGNORECASE)
+DAYS_PATTERN = re.compile(r"[1-9]|[12]\d|3[01]")
+
 
 def not_after(words):
     return "".join(rf"(?<!\b{word} )" for word in words)
 
 
 def address_pattern(types, before=""):
+    number = rf"\b(\d{{1,3}}|{not_after(MONTHS)}\d{{4}})"
     return re.compile(
-        rf"{before}\b\d{{1,4}}( *({ORDINAL_REGEX}))?,? +({'|'.join(types)}) .*",
+        rf"{before}{number}( *({ORDINAL_REGEX}))?,? +({'|'.join(types)}) .*",
         flags=re.IGNORECASE,
     )
 
@@ -230,13 +249,23 @@ def glue_ordinal(tokens):
         yield token
 
 
+def is_in_date(previous, token, next_):
+    """Is this number the day or the year of a date ("8 mai 1945")?"""
+    if next_ and MONTHS_PATTERN.fullmatch(next_):
+        return DAYS_PATTERN.fullmatch(token)
+    if previous and MONTHS_PATTERN.fullmatch(previous):
+        return len(token) == 4
+    return False
+
+
 def flag_housenumber(tokens):
     # Only keep first match (avoid noise in the middle of the search query).
     found = False
-    for _, token, next_ in neighborhood(tokens):
+    for previous, token, next_ in neighborhood(tokens):
         if (
             (token.is_first or (next_ and TYPES_PATTERN.match(next_)))
             and NUMBER_PATTERN.match(token)
+            and not is_in_date(previous, token, next_)
             and not found
         ):
             token.kind = "housenumber"

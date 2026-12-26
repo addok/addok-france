@@ -132,6 +132,13 @@ def test_clean_query(input, expected):
      "8 lotissement les Pins 35400 Saint-Malo"),
     ("SCI Dupont 8 résidence les Pins 35400 Saint-Malo",
      "8 résidence les Pins 35400 Saint-Malo"),
+    # A year is not a housenumber.
+    ("rue du 8 mai 1945 mont 35400 Saint-Malo",
+     "rue du 8 mai 1945 mont 35400 Saint-Malo"),
+    ("SARL Dupont 1945 rue des Lilas 35400 Saint-Malo",
+     "1945 rue des Lilas 35400 Saint-Malo"),
+    ("Résidence du 8 mai 12 rue des Lilas 35400 Saint-Malo",
+     "12 rue des Lilas 35400 Saint-Malo"),
 ])
 def test_extract_address(input, expected):
     assert extract_address(input) == expected
@@ -232,6 +239,23 @@ def test_flag_housenumber(inputs, expected):
     assert tokens == inputs
     if inputs:
         assert (tokens[0].kind == 'housenumber') == expected
+
+
+@pytest.mark.parametrize("query,expected", [
+    ("8 mai 1945 nevers", []),
+    ("14 juillet pau", []),
+    ("8 rue du 8 mai 1945 nevers", ["8"]),
+    ("12 rue 8 mai 1945 nevers", ["12"]),
+    ("45 mars gimel", ["45"]),
+    ("rue du 8 mai 1945 mont de marsan", []),
+    ("12 rue du 8 mai 1945 mont de marsan", ["12"]),
+    ("sarl dupont 1945 rue des lilas", ["1945"]),
+    ("residence du 8 mai 12 rue des lilas", ["12"]),
+])
+def test_flag_housenumber_but_not_a_date(query, expected):
+    tokens = [Token(word, position=i) for i, word in enumerate(query.split())]
+    tokens = flag_housenumber(tokens)
+    assert [token for token in tokens if token.kind == "housenumber"] == expected
 
 
 @pytest.mark.parametrize("street_type,should_match", [
@@ -392,6 +416,7 @@ def test_index_housenumbers_use_processors(config):
     ('3 bis rue du 8 mai troyes', '3 bis'),
     ('3 bis r du 8 mai troyes', '3 bis'),
     ('3bis r du 8 mai troyes', '3 bis'),
+    ('8 mai troyes', False),
 ])
 def test_match_housenumber(input, expected):
     doc = {
