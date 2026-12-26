@@ -144,8 +144,10 @@ def test_extract_address(input, expected):
     (['1', 'ter', 'lieu', 'dit', 'goujon'], ['1ter', 'lieu', 'dit', 'goujon']),
     (['62', 'bis', 'zone', 'industrielle'], ['62bis', 'zone', 'industrielle']),
     (['4', 'quater', 'hent', 'meur'], ['4quater', 'hent', 'meur']),
-    # Single letters still need a street type (or nothing) after them.
-    (['12', 'b', 'la', 'croix'], ['12', 'b', 'la', 'croix']),
+    (['12', 'b', 'la', 'croix'], ['12b', 'la', 'croix']),
+    (['12', 'B', 'la', 'croix'], ['12B', 'la', 'croix']),
+    # Other single letters need a street type (or nothing) after them.
+    (['12', 'l', 'oree', 'du', 'bois'], ['12', 'l', 'oree', 'du', 'bois']),
     (['120', 'r', 'renard'], ['120', 'r', 'renard']),
 ])
 def test_glue_ordinal(inputs, expected):

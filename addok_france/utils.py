@@ -167,9 +167,13 @@ def glue_ordinal(tokens):
             # Ordinal words ("bis", "ter"…) are glued whatever follows, as
             # the street name may have no type ("12 bis la croix").
             # Single letters are ambiguous ("241 r de" means "rue"), so
-            # they must be followed by a type or nothing.
+            # they must be followed by a type or nothing. Except "b", which
+            # is a common way to write "bis" and hardly ever begins a name.
             if ORDINAL_PATTERN.match(token) and (
-                len(token) > 1 or not next_ or TYPES_PATTERN.match(next_)
+                len(token) > 1
+                or token.lower() == "b"
+                or not next_
+                or TYPES_PATTERN.match(next_)
             ):
                 raw = "{} {}".format(previous, token)
                 # Space removed to maximize chances to get a hit.
