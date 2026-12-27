@@ -177,6 +177,23 @@ FOLD = {
 # Words followed by a number that is not a housenumber ("BP 12 ZA du Moulin").
 BOXES = ["bp", r"b\.p\.", "cs", "tsa", "cidex"]
 
+# Words followed by the number of a part of a building ("Escalier 4 porte 12"). Not
+# "étage", which comes after its number ("3e étage 12 rue des Lilas").
+BUILDINGS = [
+    "app?t",
+    "appartement",
+    "b[âa]t(iment)?",
+    "bloc",
+    "bt",
+    "entr[ée]e",
+    "esc(alier)?",
+    "hall",
+    "imm(euble)?",
+    "lgt",
+    "log(ement)?",
+    "p(or)?te",
+]
+
 # Four digits after a month are a year: "rue du 8 mai 1945 Mont-de-Marsan".
 MONTHS = [
     "janvier",
@@ -213,6 +230,12 @@ def address_pattern(types, before=""):
 # "XYZ Ets bâtiment B 22 rue des Fleurs 59350 Lille Cedex 23").
 WAY_ADDRESS_PATTERN = address_pattern(WAYS_REGEX)
 PLACE_ADDRESS_PATTERN = address_pattern(PLACES_REGEX, before=not_after(BOXES))
+
+# Match "Bât 3", "appt n° 12b", etc.
+BUILDING_NUMBER_PATTERN = re.compile(
+    rf"\b({'|'.join(BUILDINGS)})\.? *(n[°o]\.? *)?\d{{1,4}}[a-z]?\b",
+    flags=re.IGNORECASE,
+)
 
 # Match "bis", "ter", "b", etc.
 ORDINAL_PATTERN = re.compile(r"\b(" + ORDINAL_REGEX + r")\b", flags=re.IGNORECASE)
@@ -265,10 +288,16 @@ def clean_query(q):
 
 
 def extract_address(q):
-    # The number of a way comes first: in "Bât 3 résidence les Pins 22 rue des
-    # Fleurs", 3 is the building.
-    m = WAY_ADDRESS_PATTERN.search(q) or PLACE_ADDRESS_PATTERN.search(q)
-    return m.group() if m else q
+    # The number of a building counts only when there is no other one: in "Appt 3
+    # allée des Pins 12 rue des Lilas", hide it to find the 12.
+    hidden = BUILDING_NUMBER_PATTERN.sub(lambda m: "_" * len(m.group()), q)
+    for text in (hidden, q):
+        # The number of a way comes first: in "3 résidence les Pins 12 rue des
+        # Lilas", 3 is the building.
+        m = WAY_ADDRESS_PATTERN.search(text) or PLACE_ADDRESS_PATTERN.search(text)
+        if m:
+            return q[m.start() : m.end()]
+    return q
 
 
 def neighborhood(iterable, first=None, last=None):
