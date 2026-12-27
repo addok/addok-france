@@ -148,6 +148,29 @@ def test_extract_address(input, expected):
     assert extract_address(input) == expected
 
 
+@pytest.mark.parametrize("query,expected", [
+    # Before a type of way, an adjective is part of the way.
+    ("SARL Dupont 12 vieux chemin de Lyon", "12 vieux chemin de Lyon"),
+    ("SARL Dupont 12 bis vieille route de Lyon", "12 bis vieille route de Lyon"),
+    ("SARL Dupont 12 grand'rue Troyes", "12 grand'rue Troyes"),
+    ("Bât 3 résidence les Pins 12 petite rue Haute", "12 petite rue Haute"),
+    ("Bât 3 résidence les Pins 12 Grand-Rue Troyes", "12 Grand-Rue Troyes"),
+    ("Bât 3 vieux moulin 12 ancien chemin de Lyon", "12 ancien chemin de Lyon"),
+    # Before anything else, it is part of a place.
+    ("12 vieux moulin", "12 vieux moulin"),
+    ("SARL Dupont 12 vieux moulin Dirinon", "12 vieux moulin Dirinon"),
+    ("SARL Dupont 12 grande couture Troyes", "12 grande couture Troyes"),
+    # The number of a way comes before the one of a place.
+    ("Bât 3 vieux moulin 12 rue des Lilas", "12 rue des Lilas"),
+    ("Bât 3 grand moulin 12 rue des Lilas", "12 rue des Lilas"),
+    ("Bât 3 petite ferme 12 rue des Lilas", "12 rue des Lilas"),
+    ("Bât 3 vieux pont 12 rue des Lilas", "12 rue des Lilas"),
+    ("12 rue des Lilas 3 vieux moulin", "12 rue des Lilas 3 vieux moulin"),
+])
+def test_extract_address_with_an_adjective(query, expected):
+    assert extract_address(query) == expected
+
+
 @pytest.mark.parametrize("inputs,expected", [
     (['6', 'bis'], ['6bis']),
     (['6'], ['6']),

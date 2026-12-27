@@ -3,13 +3,11 @@ import re
 from addok.helpers.index import preprocess
 from addok.helpers.text import ascii
 
-# Types of ways, and words found before them ("Petite Rue", "Vieille Route"). They
-# come before the types of places when an address has both, see extract_address.
+# Types of ways. They come before the types of places when an address has both, see
+# extract_address.
 WAYS = [
     "all([ée]es?)?",
-    "anc(ien(ne)?)?",
     "av(enue)?",
-    "bas(se)?",
     "b(oulevar|l?v?)?d",
     "b(ou)?cle",
     "ber(ges?)?",
@@ -39,20 +37,16 @@ WAYS = [
     "espl?(anade)?",
     "f(aubour|b|bour)?g",
     "giratoire",
-    "gr(ande?)?",
     "gr(e|es|s)?",
-    "haute?",
     "hent",
     "imp(asse)?",
     "j[ée]?t[ée]e",
     "lev[ée]e",
     "mail",
     "mont[ée]e",
-    "nouvelle",
     "p(arvis|rvs?|vr)?",
     "p(asserel|l)?le",
     "pav[ée]",
-    "petite?",
     "piste",
     "p(lace)?tte",
     "placis",
@@ -61,7 +55,6 @@ WAYS = [
     "pas(se)?",
     "pass(age)?",
     "pl(ace)?",
-    "pont",
     "porte",
     "pro?m(enade)?",
     "qu?(ai)?",
@@ -88,8 +81,6 @@ WAYS = [
     "via",
     "viad(uc)?",
     "vie",
-    "vieille",
-    "vieux",
     "voie",
     # Basque
     "karrika",
@@ -143,6 +134,7 @@ PLACES = [
     "parc",
     "plaine",
     "plateau",
+    "pont",
     "pr[ée]",
     "q(uart(ier)?|ua|rt(ier)?)",
     "r[ée]s(idences?)?",
@@ -157,8 +149,21 @@ PLACES = [
     "casale",
     "paisolu",
 ]
-TYPES = WAYS + PLACES
-TYPES_REGEX = "|".join(TYPES)
+# Words that often begin a name, before its type or not: "Vieux Chemin", "Grand'Rue",
+# "Vieux Moulin".
+ADJECTIVES = [
+    "anc(ien(ne)?)?",
+    "bas(se)?",
+    "gr(ande?)?",
+    "haute?",
+    "nouvelle",
+    "petite?",
+    "vieille",
+    "vieux",
+]
+WAYS_REGEX = rf"(({'|'.join(ADJECTIVES)})[ '’-])?({'|'.join(WAYS)})"
+PLACES_REGEX = "|".join(PLACES + ADJECTIVES)
+TYPES_REGEX = "|".join(WAYS + PLACES + ADJECTIVES)
 ORDINAL_REGEX = "bis|ter|quater|quinquies|sexies|[a-z]"
 
 FOLD = {
@@ -198,7 +203,7 @@ def not_after(words):
 def address_pattern(types, before=""):
     number = rf"\b(\d{{1,3}}|{not_after(MONTHS)}\d{{4}})"
     return re.compile(
-        rf"{before}{number}( *({ORDINAL_REGEX}))?,? +({'|'.join(types)}) .*",
+        rf"{before}{number}( *({ORDINAL_REGEX}))?,? +({types}) .*",
         flags=re.IGNORECASE,
     )
 
@@ -206,8 +211,8 @@ def address_pattern(types, before=""):
 # Try to match address pattern when the search string contains extra info (for
 # example "22 rue des Fleurs 59350 Lille" will be extracted from
 # "XYZ Ets bâtiment B 22 rue des Fleurs 59350 Lille Cedex 23").
-WAY_ADDRESS_PATTERN = address_pattern(WAYS)
-PLACE_ADDRESS_PATTERN = address_pattern(PLACES, before=not_after(BOXES))
+WAY_ADDRESS_PATTERN = address_pattern(WAYS_REGEX)
+PLACE_ADDRESS_PATTERN = address_pattern(PLACES_REGEX, before=not_after(BOXES))
 
 # Match "bis", "ter", "b", etc.
 ORDINAL_PATTERN = re.compile(r"\b(" + ORDINAL_REGEX + r")\b", flags=re.IGNORECASE)
