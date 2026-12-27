@@ -1,4 +1,5 @@
 import re
+from itertools import product
 
 from addok.helpers.index import preprocess
 from addok.helpers.text import ascii
@@ -425,6 +426,14 @@ def match_housenumber_before_letter(helper, result):
         result.update(data)
 
 
+# A postcode like 75016 ends with the number of an arrondissement. In the BAN, an
+# arrondissement is a municipality, and the whole city has the postcodes of all of
+# them. "75016 Paris" is the arrondissement; the whole city is "Paris", or
+# "75000 Paris", a postcode that no address uses.
+ARRONDISSEMENT_POSTCODE_PATTERN = re.compile(r"(\d\d)0(0[1-9]|1\d|20)")
+ARRONDISSEMENT_NAME_PATTERN = re.compile(r"(.+) \d+(er|e) Arrondissement")
+
+
 def make_labels(helper, result):
     """
     Generate search labels for a result.
@@ -432,6 +441,8 @@ def make_labels(helper, result):
     For addresses in merged municipalities (communes nouvelles), the city field
     can be a list containing all valid city names (historical and new).
     This allows addresses to be found using any of their valid city names.
+    In the same way, a municipality can have several postcodes. The first value of
+    a list is the one displayed.
 
     Labels are generated in priority order using insert(0), where the last-added
     label appears first. This ordering is important for result scoring in addok.
@@ -466,25 +477,33 @@ def make_labels(helper, result):
     else:
         cities = [raw_city]
 
-    postcode = result.postcode
+    postcodes = result._rawattr("postcode") or [None]
+    if result.type == "municipality" and postcodes[0]:
+        match = ARRONDISSEMENT_POSTCODE_PATTERN.fullmatch(str(postcodes[0]))
+        if match and not ARRONDISSEMENT_NAME_PATTERN.fullmatch(result.name):
+            postcodes = ["{}000".format(match[1])]
     names = result._rawattr("name")
     if not isinstance(names, (list, tuple)):
         names = [names]
 
-    # Generate labels for each name x city combination
-    for name in names:
-        for city in cities:
-            labels = []
-            label = name
-            if postcode and result.type == "municipality":
-                add(labels, "{} {}".format(label, postcode))
-                add(labels, "{} {}".format(postcode, label))
-            add(labels, label)
-            if city and city != label:
-                add(labels, "{} {}".format(label, city))
-                if postcode:
-                    label = "{} {}".format(label, postcode)
-                    add(labels, label)
-                    label = "{} {}".format(label, city)
-                    add(labels, label)
-            result.labels.extend(labels)
+    # Generate labels for each name x city x postcode combination
+    for name, city, postcode in product(names, cities, postcodes):
+        labels = []
+        label = name
+        if postcode and result.type == "municipality":
+            match = ARRONDISSEMENT_NAME_PATTERN.fullmatch(name)
+            if match:
+                whole_city = match[1]
+                add(labels, "{} {}".format(whole_city, postcode))
+                add(labels, "{} {}".format(postcode, whole_city))
+            add(labels, "{} {}".format(label, postcode))
+            add(labels, "{} {}".format(postcode, label))
+        add(labels, label)
+        if city and city != label:
+            add(labels, "{} {}".format(label, city))
+            if postcode:
+                label = "{} {}".format(label, postcode)
+                add(labels, label)
+                label = "{} {}".format(label, city)
+                add(labels, label)
+        result.labels.extend(labels)
