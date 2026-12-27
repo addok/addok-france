@@ -817,3 +817,138 @@ def test_make_municipality_labels(config):
         '59000 Lille',
         'Lille 59000',
     ]
+
+
+def test_make_labels_with_several_postcodes(config):
+    doc = {
+        "id": "xxxx",
+        "_id": "yyyy",
+        "type": "municipality",
+        "name": "Bordeaux",
+        "city": "Bordeaux",
+        "postcode": ["33000", "33800"],
+        "lat": "44.851895",
+        "lon": "-0.587877",
+    }
+    process_documents(json.dumps(doc))
+    result = Result(get_document("d|yyyy"))
+    make_labels(None, result)
+    assert result.labels[0] == "Bordeaux"
+    assert "33000 Bordeaux" in result.labels
+    assert "Bordeaux 33000" in result.labels
+    assert "33800 Bordeaux" in result.labels
+    assert "Bordeaux 33800" in result.labels
+
+
+def test_make_labels_with_several_postcodes_and_cities(config):
+    doc = {
+        "id": "xxxx",
+        "_id": "yyyy",
+        "type": "street",
+        "name": "rue des Lilas",
+        "city": ["Bordeaux", "Caudéran"],
+        "postcode": ["33000", "33200"],
+        "lat": "44.851895",
+        "lon": "-0.587877",
+    }
+    process_documents(json.dumps(doc))
+    result = Result(get_document("d|yyyy"))
+    make_labels(None, result)
+    assert result.labels[0] == "rue des Lilas 33000 Bordeaux"
+    assert "rue des Lilas 33200 Bordeaux" in result.labels
+    assert "rue des Lilas 33000 Caudéran" in result.labels
+    assert "rue des Lilas 33200 Caudéran" in result.labels
+
+
+def test_make_labels_with_empty_postcode_list(config):
+    doc = {
+        "id": "xxxx",
+        "_id": "yyyy",
+        "type": "municipality",
+        "name": "Bordeaux",
+        "city": "Bordeaux",
+        "postcode": [],
+        "lat": "44.851895",
+        "lon": "-0.587877",
+    }
+    process_documents(json.dumps(doc))
+    result = Result(get_document("d|yyyy"))
+    make_labels(None, result)
+    assert result.labels == ["Bordeaux"]
+
+
+def test_make_labels_with_a_number_as_postcode(config):
+    doc = {
+        "id": "xxxx",
+        "_id": "yyyy",
+        "type": "municipality",
+        "name": "Bordeaux",
+        "city": "Bordeaux",
+        "postcode": 33000,
+        "lat": "44.851895",
+        "lon": "-0.587877",
+    }
+    process_documents(json.dumps(doc))
+    result = Result(get_document("d|yyyy"))
+    make_labels(None, result)
+    assert "33000 Bordeaux" in result.labels
+
+
+@pytest.mark.parametrize("autocomplete", [True, False])
+def test_any_postcode_of_a_municipality_gives_the_same_score(autocomplete):
+    doc = {
+        "id": "xxxx",
+        "_id": "yyyy",
+        "type": "municipality",
+        "name": "Bordeaux",
+        "city": "Bordeaux",
+        "postcode": ["33000", "33200", "33800"],
+        "lat": "44.851895",
+        "lon": "-0.587877",
+        "importance": 0.6,
+    }
+    process_documents(json.dumps(doc))
+    first = search("33000 Bordeaux", autocomplete=autocomplete)[0]
+    for query in ("33800 Bordeaux", "Bordeaux 33200"):
+        result = search(query, autocomplete=autocomplete)[0]
+        assert result.score == first.score
+        # The response does not depend on the postcode typed.
+        assert str(result) == "Bordeaux"
+        assert result.postcode == "33000"
+
+
+@pytest.mark.parametrize("autocomplete", [True, False])
+@pytest.mark.parametrize(
+    "query, expected",
+    [
+        ("75016 Paris", "Paris 16e Arrondissement"),
+        ("Paris 75016", "Paris 16e Arrondissement"),
+        ("75116 Paris", "Paris 16e Arrondissement"),
+        ("75001 Paris", "Paris 1er Arrondissement"),
+        ("Paris 16e Arrondissement", "Paris 16e Arrondissement"),
+        ("75016 Paris 16e Arrondissement", "Paris 16e Arrondissement"),
+        ("Paris", "Paris"),
+        ("75000 Paris", "Paris"),
+    ],
+)
+def test_postcode_of_an_arrondissement(query, expected, autocomplete):
+    for id_, name, postcodes, importance in (
+        ("75056", "Paris", ["75001", "75016", "75116"], 0.67),
+        ("75101", "Paris 1er Arrondissement", ["75001"], 0.45),
+        ("75116", "Paris 16e Arrondissement", ["75016", "75116"], 0.54),
+    ):
+        doc = {
+            "id": id_,
+            "_id": id_,
+            "type": "municipality",
+            "name": name,
+            "city": name,
+            "postcode": postcodes,
+            "lat": "48.859",
+            "lon": "2.347",
+            "importance": importance,
+        }
+        process_documents(json.dumps(doc))
+    result = search(query, autocomplete=autocomplete)[0]
+    assert str(result) == expected
+    assert result.str_distance >= config.MATCH_THRESHOLD
