@@ -116,9 +116,59 @@ def test_clean_query(input, expected):
      "26 AV ANDRE ROUSSIN 13016 MARSEILLE 16"),
     ("Non matching pattern",
      "Non matching pattern"),
+    ("Résidence Les Pins 14 mail des bordelais bordeaux",
+     "14 mail des bordelais bordeaux"),
+    ("SCI Les Vignes 3 lieu-dit Goujon 33710 Lansac",
+     "3 lieu-dit Goujon 33710 Lansac"),
+    # The number of the way comes before the one of a building or of a post
+    # office box, whose place has a name too.
+    ("Bât 3 résidence les Pins 12 rue des Lilas 35400 Saint-Malo",
+     "12 rue des Lilas 35400 Saint-Malo"),
+    ("SARL Dupont BP 123 ZA du Moulin 12 rue des Lilas 35400 Saint-Malo",
+     "12 rue des Lilas 35400 Saint-Malo"),
+    ("SARL Dupont BP 123 ZA du Moulin 35400 Saint-Malo",
+     "SARL Dupont BP 123 ZA du Moulin 35400 Saint-Malo"),
+    ("SARL Dupont CS 1234 ZA du Moulin 8 lotissement les Pins 35400 Saint-Malo",
+     "8 lotissement les Pins 35400 Saint-Malo"),
+    ("SCI Dupont 8 résidence les Pins 35400 Saint-Malo",
+     "8 résidence les Pins 35400 Saint-Malo"),
+    ("SARL Dupont 208 stretta di a funtana 20167 Alata",
+     "208 stretta di a funtana 20167 Alata"),
+    ("SARL Dupont 12 petite rue 35400 Saint-Malo",
+     "12 petite rue 35400 Saint-Malo"),
+    # A year is not a housenumber.
+    ("rue du 8 mai 1945 mont 35400 Saint-Malo",
+     "rue du 8 mai 1945 mont 35400 Saint-Malo"),
+    ("SARL Dupont 1945 rue des Lilas 35400 Saint-Malo",
+     "1945 rue des Lilas 35400 Saint-Malo"),
+    ("Résidence du 8 mai 12 rue des Lilas 35400 Saint-Malo",
+     "12 rue des Lilas 35400 Saint-Malo"),
 ])
 def test_extract_address(input, expected):
     assert extract_address(input) == expected
+
+
+@pytest.mark.parametrize("query,expected", [
+    # Before a type of way, an adjective is part of the way.
+    ("SARL Dupont 12 vieux chemin de Lyon", "12 vieux chemin de Lyon"),
+    ("SARL Dupont 12 bis vieille route de Lyon", "12 bis vieille route de Lyon"),
+    ("SARL Dupont 12 grand'rue Troyes", "12 grand'rue Troyes"),
+    ("Bât 3 résidence les Pins 12 petite rue Haute", "12 petite rue Haute"),
+    ("Bât 3 résidence les Pins 12 Grand-Rue Troyes", "12 Grand-Rue Troyes"),
+    ("Bât 3 vieux moulin 12 ancien chemin de Lyon", "12 ancien chemin de Lyon"),
+    # Before anything else, it is part of a place.
+    ("12 vieux moulin", "12 vieux moulin"),
+    ("SARL Dupont 12 vieux moulin Dirinon", "12 vieux moulin Dirinon"),
+    ("SARL Dupont 12 grande couture Troyes", "12 grande couture Troyes"),
+    # The number of a way comes before the one of a place.
+    ("Bât 3 vieux moulin 12 rue des Lilas", "12 rue des Lilas"),
+    ("Bât 3 grand moulin 12 rue des Lilas", "12 rue des Lilas"),
+    ("Bât 3 petite ferme 12 rue des Lilas", "12 rue des Lilas"),
+    ("Bât 3 vieux pont 12 rue des Lilas", "12 rue des Lilas"),
+    ("12 rue des Lilas 3 vieux moulin", "12 rue des Lilas 3 vieux moulin"),
+])
+def test_extract_address_with_an_adjective(query, expected):
+    assert extract_address(query) == expected
 
 
 @pytest.mark.parametrize("inputs,expected", [
@@ -146,12 +196,17 @@ def test_extract_address(input, expected):
     (['4', 'quater', 'hent', 'meur'], ['4quater', 'hent', 'meur']),
     (['12', 'b', 'la', 'croix'], ['12b', 'la', 'croix']),
     (['12', 'B', 'la', 'croix'], ['12B', 'la', 'croix']),
+    # So is "a" after the first number.
+    (['12', 'a', 'la', 'croix'], ['12a', 'la', 'croix']),
+    (['12', 'A', 'traversa'], ['12A', 'traversa']),
+    (['rue', 'du', '8', 'mai', '1945', 'a', 'paris'],
+     ['rue', 'du', '8', 'mai', '1945', 'a', 'paris']),
     # Other single letters need a street type (or nothing) after them.
     (['12', 'l', 'oree', 'du', 'bois'], ['12', 'l', 'oree', 'du', 'bois']),
     (['120', 'r', 'renard'], ['120', 'r', 'renard']),
 ])
 def test_glue_ordinal(inputs, expected):
-    tokens = [Token(input_) for input_ in inputs]
+    tokens = [Token(input_, position=i) for i, input_ in enumerate(inputs)]
     assert list(glue_ordinal(tokens)) == expected
 
 
@@ -198,6 +253,11 @@ def test_glue_ordinal(inputs, expected):
     (['25', 'rlle', 'chat'], True),
     (['8', 'tsse', 'soleil'], True),
     (['10', 'vlla', 'roses'], True),
+    (['4', 'lieu', 'dit', 'goujon'], True),
+    (['14', 'mail', 'bordelais'], True),
+    (['3', 'venelle', 'moulin'], True),
+    (['12', 'hent', 'meur'], True),
+    (['62', 'zone', 'industrielle'], True),
     ([], False),  # Case of an empty string after clean query. Should not fail.
 ])
 def test_flag_housenumber(inputs, expected):
@@ -206,6 +266,23 @@ def test_flag_housenumber(inputs, expected):
     assert tokens == inputs
     if inputs:
         assert (tokens[0].kind == 'housenumber') == expected
+
+
+@pytest.mark.parametrize("query,expected", [
+    ("8 mai 1945 nevers", []),
+    ("14 juillet pau", []),
+    ("8 rue du 8 mai 1945 nevers", ["8"]),
+    ("12 rue 8 mai 1945 nevers", ["12"]),
+    ("45 mars gimel", ["45"]),
+    ("rue du 8 mai 1945 mont de marsan", []),
+    ("12 rue du 8 mai 1945 mont de marsan", ["12"]),
+    ("sarl dupont 1945 rue des lilas", ["1945"]),
+    ("residence du 8 mai 12 rue des lilas", ["12"]),
+])
+def test_flag_housenumber_but_not_a_date(query, expected):
+    tokens = [Token(word, position=i) for i, word in enumerate(query.split())]
+    tokens = flag_housenumber(tokens)
+    assert [token for token in tokens if token.kind == "housenumber"] == expected
 
 
 @pytest.mark.parametrize("street_type,should_match", [
@@ -273,7 +350,55 @@ def test_flag_housenumber(inputs, expected):
     # Villa
     ('vlla', True),
     ('villa', True),
+    # Lieu-dit
+    ('lieu', True),
+    ('lieudit', True),
+    ('lieu-dit', True),
+    ('ld', True),
+    # Zones
+    ('zone', True),
+    ('za', True),
+    ('zac', True),
+    ('zi', True),
+    # Other types found in BAN street names
+    ('venelle', True),
+    ('mail', True),
+    ('corniche', True),
+    ('rampe', True),
+    ('pont', True),
+    # Regional types (Breton, Occitan, Catalan)
+    ('hent', True),
+    ('cami', True),
+    ('camin', True),
+    ('carrer', True),
+    ('carriera', True),
+    ('streat', True),
+    ('karrika', True),
+    # Corsican types
+    ('strada', True),
+    ('stretta', True),
+    ('stritta', True),
+    ('carrughju', True),
+    ('piazza', True),
+    # Words before a type
+    ('petite', True),
+    ('vieille', True),
+    ('haute', True),
+    # Places
+    ('village', True),
+    ('vge', True),
+    ('moulin', True),
+    ('château', True),
+    ('cités', True),
+    ('résidences', True),
     # Negative cases - should NOT match
+    ('a', False),
+    ('u', False),
+    ('lieux', False),
+    # Often follow the number of a flat, not a housenumber.
+    ('escalier', False),
+    ('immeuble', False),
+    ('chez', False),
     ('xyz', False),
     ('abc', False),
     ('test', False),
@@ -342,6 +467,7 @@ def test_index_housenumbers_use_processors(config):
     ('3 bis rue du 8 mai troyes', '3 bis'),
     ('3 bis r du 8 mai troyes', '3 bis'),
     ('3bis r du 8 mai troyes', '3 bis'),
+    ('8 mai troyes', False),
 ])
 def test_match_housenumber(input, expected):
     doc = {
@@ -372,6 +498,54 @@ def test_match_housenumber(input, expected):
     assert (result.type == 'housenumber') == bool(expected)
     if expected:
         assert result.housenumber == expected
+
+
+@pytest.mark.parametrize("name,numbers,typed,expected", [
+    # The letter begins the name.
+    ("L'Allée", ["47"], "47 l'allée", "47"),
+    ("A Traversa", ["30"], "30 a traversa", "30"),
+    ("U Carrughju", ["30"], "30 u carrughju", "30"),
+    ("Rue Haute", ["12"], "12 r haute", "12"),
+    ("L’Allée", ["47"], "47 l allee", "47"),
+    ("Rue Grande", ["12"], "12 r grande", "12"),
+    (["Rue Grande", "Grand Chemin"], ["12"], "12 r grande", "12"),
+    # Not this number of the street, or no number at all.
+    ("L'Allée", ["46"], "47 l'allée", None),
+    ("L'Allée", [], "47 l'allée", None),
+    # The letter is the end of the number.
+    ("A Traversa", ["30", "30A"], "30 a traversa", "30A"),
+    ("La Croix", ["12", "12A"], "12 a la croix", "12A"),
+    ("L'Allée", ["47", "47L"], "47 l'allée", "47L"),
+    ("Allée des Lilas", ["47", "47L"], "47 l allée des lilas", "47L"),
+    ("Rue Grande", ["12", "12R"], "12 r rue grande", "12R"),
+    # The street does not have it, and its name does not begin with the letter.
+    ("Allée des Lilas", ["47"], "47 l allée des lilas", None),
+    ("L'Allée", ["47"], "47l l'allée", None),
+])
+@pytest.mark.parametrize("filters", [{}, {"type": "housenumber"}])
+def test_letter_after_the_number_may_begin_the_name(
+    name, numbers, typed, expected, filters
+):
+    doc = {
+        'id': 'xxxx',
+        '_id': 'yyyy',
+        'type': 'street',
+        'name': name,
+        'city': 'Troyes',
+        'lat': '49.32545',
+        'lon': '4.2565',
+    }
+    if numbers:
+        doc['housenumbers'] = {
+            number: {'lat': '48.325451', 'lon': '2.25651'} for number in numbers
+        }
+    process_documents(json.dumps(doc))
+    results = search(typed, **filters)
+    if expected:
+        assert results[0].housenumber == expected
+        assert results[0].type == "housenumber"
+    else:
+        assert not any(result.housenumber for result in results)
 
 
 def test_match_housenumber_with_multiple_tokens(monkeypatch):

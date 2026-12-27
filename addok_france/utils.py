@@ -1,75 +1,169 @@
 import re
 
-TYPES = [
-    "aer(odrome)?",
+from addok.helpers.index import preprocess
+from addok.helpers.text import ascii
+
+# Types of ways. They come before the types of places when an address has both, see
+# extract_address.
+WAYS = [
     "all([ée]es?)?",
-    "anc(ien(ne)?)?",
     "av(enue)?",
     "b(oulevar|l?v?)?d",
     "b(ou)?cle",
     "ber(ges?)?",
-    "bois",
-    "c(en)?tre",
+    "calade",
+    "cami(n)?",
+    "carraire",
+    "carrer",
+    "carr[èe]re",
+    "carri[èe]re",
+    "cav[ée]e",
+    "charri[èe]re",
+    "chasse",
+    "cheminement",
+    "contour",
+    "corniche",
     "c(ou)?rs?",
     "c[ôo]te",
     "carr?(efour)?",
-    "ch(am)?p",
     "chauss[ée]e",
     "che?(m(in)?)?",
-    "cit[ée]",
-    "clos",
+    "descente",
     "desserte",
     "devi(ation)?",
     "dig(ue)?",
-    "dom(aine)?",
+    "draille",
     "embr(anchement)?",
     "espl?(anade)?",
-    "eta?ng",
-    "éta?ng",
     "f(aubour|b|bour)?g",
     "giratoire",
-    "gr(ande?)?",
     "gr(e|es|s)?",
-    "ham(eau)?",
+    "hent",
     "imp(asse)?",
     "j[ée]?t[ée]e",
-    "jard(in)?",
-    "l[ôo]t(issement)?",
-    "mont",
+    "lev[ée]e",
+    "mail",
     "mont[ée]e",
     "p(arvis|rvs?|vr)?",
     "p(asserel|l)?le",
+    "pav[ée]",
+    "piste",
     "p(lace)?tte",
+    "placis",
+    "plan",
     "p(or)?te",
-    "parc",
     "pas(se)?",
     "pass(age)?",
     "pl(ace)?",
     "porte",
-    "pr[ée]",
     "pro?m(enade)?",
-    "q(uart(ier)?|ua|rt(ier)?)",
     "qu?(ai)?",
+    "qu[ée]reux",
+    "rampe",
+    "rang[ée]e",
+    "rempart",
+    "ronde",
     "r(ou)?te",
     "r(uel|l)?le",
     "r(ue)?",
-    "r[ée]s(idence)?",
     "rd?pt",
     "rocade",
     "rond[- ]point",
+    "ruette",
     "sent(e|ier)",
+    "servitude",
     "squ?(are)?",
     "t(erra)?sse",
-    "taillis",
     "trav(erse)?",
+    "travers[ée]e",
     "tunn?(el)?",
-    "v(il|l)?la",
+    "venelle",
     "via",
     "viad(uc)?",
+    "vie",
     "voie",
-    "[îi]lot",
+    # Basque
+    "karrika",
+    # Breton
+    "straed",
+    "streat",
+    # Catalan and Occitan
+    "carrera",
+    "carriera",
+    "carriero",
+    "pla[çc]a",
+    # Corsican
+    "caminu",
+    "carrughju",
+    "chjassu",
+    "corsu",
+    "piazza",
+    "strada",
+    "str[ei]tta",
+    "strittonu",
+    "traversa",
+    "viale",
 ]
-TYPES_REGEX = "|".join(TYPES)
+# Types of places, which may have housenumbers of their own.
+PLACES = [
+    "aer(odrome)?",
+    "bois",
+    "carr[ée]",
+    "c(en)?tre",
+    "ch(am)?p",
+    "ch[âa]teau",
+    "cit[ée]s?",
+    "clos",
+    "coron",
+    "coteau",
+    "dom(aine)?",
+    "enclos",
+    "espace",
+    "eta?ng",
+    "éta?ng",
+    "ferme",
+    "ham(eau)?",
+    "jard(in)?",
+    "ld",
+    "lieu([- ]?dit)?",
+    "lieudit",
+    "l[ôo]t(issement)?",
+    "mas",
+    "mont",
+    "moulin",
+    "parc",
+    "plaine",
+    "plateau",
+    "pont",
+    "pr[ée]",
+    "q(uart(ier)?|ua|rt(ier)?)",
+    "r[ée]s(idences?)?",
+    "taillis",
+    "vall[ée]e",
+    "vallon",
+    "v(illa)?ge",
+    "v(il|l)?la",
+    "z(one|a|ac|i)",
+    "[îi]lot",
+    # Corsican
+    "casale",
+    "paisolu",
+]
+# Words that often begin a name, before its type or not: "Vieux Chemin", "Grand'Rue",
+# "Vieux Moulin".
+ADJECTIVES = [
+    "anc(ien(ne)?)?",
+    "bas(se)?",
+    "gr(ande?)?",
+    "haute?",
+    "nouvelle",
+    "petite?",
+    "vieille",
+    "vieux",
+]
+WAYS_REGEX = rf"(({'|'.join(ADJECTIVES)})[ '’-])?({'|'.join(WAYS)})"
+PLACES_REGEX = "|".join(PLACES + ADJECTIVES)
+TYPES_REGEX = "|".join(WAYS + PLACES + ADJECTIVES)
 ORDINAL_REGEX = "bis|ter|quater|quinquies|sexies|[a-z]"
 
 FOLD = {
@@ -80,17 +174,45 @@ FOLD = {
     "sexies": "s",
 }
 
+# Words followed by a number that is not a housenumber ("BP 12 ZA du Moulin").
+BOXES = ["bp", r"b\.p\.", "cs", "tsa", "cidex"]
+
+# Four digits after a month are a year: "rue du 8 mai 1945 Mont-de-Marsan".
+MONTHS = [
+    "janvier",
+    "f[ée]vrier",
+    "mars",
+    "avril",
+    "mai",
+    "juin",
+    "juillet",
+    "ao[ûu]t",
+    "septembre",
+    "octobre",
+    "novembre",
+    "d[ée]cembre",
+]
+MONTHS_PATTERN = re.compile("|".join(MONTHS), flags=re.IGNORECASE)
+DAYS_PATTERN = re.compile(r"[1-9]|[12]\d|3[01]")
+
+
+def not_after(words):
+    return "".join(rf"(?<!\b{word} )" for word in words)
+
+
+def address_pattern(types, before=""):
+    number = rf"\b(\d{{1,3}}|{not_after(MONTHS)}\d{{4}})"
+    return re.compile(
+        rf"{before}{number}( *({ORDINAL_REGEX}))?,? +({types}) .*",
+        flags=re.IGNORECASE,
+    )
+
+
 # Try to match address pattern when the search string contains extra info (for
 # example "22 rue des Fleurs 59350 Lille" will be extracted from
 # "XYZ Ets bâtiment B 22 rue des Fleurs 59350 Lille Cedex 23").
-EXTRACT_ADDRESS_PATTERN = re.compile(
-    r"(\b\d{1,4}( *("
-    + ORDINAL_REGEX
-    + "))?,? +("
-    + TYPES_REGEX
-    + r") .*(\d{5})?).*",  # noqa
-    flags=re.IGNORECASE,
-)
+WAY_ADDRESS_PATTERN = address_pattern(WAYS_REGEX)
+PLACE_ADDRESS_PATTERN = address_pattern(PLACES_REGEX, before=not_after(BOXES))
 
 # Match "bis", "ter", "b", etc.
 ORDINAL_PATTERN = re.compile(r"\b(" + ORDINAL_REGEX + r")\b", flags=re.IGNORECASE)
@@ -114,6 +236,9 @@ LEADING_ZEROS_PATTERN = re.compile(
 # Match number once cleaned by glue_ordinal and fold_ordinal (for example
 # "6b", "234t"…)
 NUMBER_PATTERN = re.compile(r"\b\d{1,4}[a-z]?\b", flags=re.IGNORECASE)
+
+# Match number + single letter typed apart (for example "30 a").
+NUMBER_AND_LETTER_PATTERN = re.compile(r"(\d{1,4}) ([a-z])", flags=re.IGNORECASE)
 
 CLEAN_PATTERNS = (
     (r"([\d]{5})", r" \1 "),
@@ -140,7 +265,9 @@ def clean_query(q):
 
 
 def extract_address(q):
-    m = EXTRACT_ADDRESS_PATTERN.search(q)
+    # The number of a way comes first: in "Bât 3 résidence les Pins 22 rue des
+    # Fleurs", 3 is the building.
+    m = WAY_ADDRESS_PATTERN.search(q) or PLACE_ADDRESS_PATTERN.search(q)
     return m.group() if m else q
 
 
@@ -175,10 +302,13 @@ def glue_ordinal(tokens):
             # the street name may have no type ("12 bis la croix").
             # Single letters are ambiguous ("241 r de" means "rue"), so
             # they must be followed by a type or nothing. Except "b", which
-            # is a common way to write "bis" and hardly ever begins a name.
+            # is a common way to write "bis" and hardly ever begins a name,
+            # and "a", the most common letter, after the first number only:
+            # elsewhere it may mean "à" ("rue du 8 mai 1945 à Paris").
             if ORDINAL_PATTERN.match(token) and (
                 len(token) > 1
                 or token.lower() == "b"
+                or (token.lower() == "a" and previous.is_first)
                 or not next_
                 or TYPES_PATTERN.match(next_)
             ):
@@ -192,13 +322,23 @@ def glue_ordinal(tokens):
         yield token
 
 
+def is_in_date(previous, token, next_):
+    """Is this number the day or the year of a date ("8 mai 1945")?"""
+    if next_ and MONTHS_PATTERN.fullmatch(next_):
+        return DAYS_PATTERN.fullmatch(token)
+    if previous and MONTHS_PATTERN.fullmatch(previous):
+        return len(token) == 4
+    return False
+
+
 def flag_housenumber(tokens):
     # Only keep first match (avoid noise in the middle of the search query).
     found = False
-    for _, token, next_ in neighborhood(tokens):
+    for previous, token, next_ in neighborhood(tokens):
         if (
             (token.is_first or (next_ and TYPES_PATTERN.match(next_)))
             and NUMBER_PATTERN.match(token)
+            and not is_in_date(previous, token, next_)
             and not found
         ):
             token.kind = "housenumber"
@@ -221,6 +361,39 @@ def fold_ordinal(s):
 def remove_leading_zeros(s):
     """0003 => 3, 0003bis => 3bis."""
     return LEADING_ZEROS_PATTERN.sub(r"\g<1>", s)
+
+
+def match_housenumber_before_letter(helper, result):
+    """
+    Match the number 30 when "30 a traversa" is typed and the street is "A
+    Traversa": the letter begins the name, it is not the end of the number. But if
+    the street has a number 30A, it is the one wanted.
+
+    "r" also stands for "rue": "12 r grande" is the number 12 of "Rue Grande".
+
+    It must run before addok.helpers.results.match_housenumber, which removes the
+    results without a matching number when only housenumbers are wanted.
+    """
+    if not helper.check_housenumber or len(helper.housenumbers) != 1:
+        return
+    typed = helper.housenumbers[0]
+    match = NUMBER_AND_LETTER_PATTERN.fullmatch(typed.raw)
+    if not match or typed in result.housenumbers:
+        return
+    number, letter = match.groups()
+    beginning = "r(ue)?" if letter.lower() == "r" else letter
+    names = result._rawattr("name")
+    if not isinstance(names, (list, tuple)):
+        names = [names]
+    if not any(re.match(rf"{beginning}\b", ascii(name), re.IGNORECASE) for name in names):
+        return
+    # Same processing as in addok.helpers.index.prepare_housenumbers.
+    number = "".join(preprocess(number))
+    if number in result.housenumbers:
+        data = result.housenumbers[number]
+        result.housenumber = data.pop("raw")
+        result.type = "housenumber"
+        result.update(data)
 
 
 def make_labels(helper, result):
