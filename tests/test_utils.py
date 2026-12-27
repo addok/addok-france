@@ -149,6 +149,50 @@ def test_extract_address(input, expected):
 
 
 @pytest.mark.parametrize("query,expected", [
+    ("Escalier 4 porte 12 85 rue reignier 33100 bordeaux",
+     "85 rue reignier 33100 bordeaux"),
+    ("Bat 2 Residence Les Jardins 85 rue reignier bordeaux",
+     "85 rue reignier bordeaux"),
+    ("Appt 3 Résidence les Pins 14 allée des Bordelais Bordeaux",
+     "14 allée des Bordelais Bordeaux"),
+    ("Bât 4 Esc 2 Porte 7 22 avenue Jean Jaurès 69007 Lyon",
+     "22 avenue Jean Jaurès 69007 Lyon"),
+    ("Bâtiment B 12 rue des Lilas 59000 Lille",
+     "12 rue des Lilas 59000 Lille"),
+    # The building or the address may be in a place, or both in a way.
+    ("Appt 3 résidence les Pins 14 lotissement Bellevue Lille",
+     "14 lotissement Bellevue Lille"),
+    ("Bât 3 allée des Pins 12 rue des Lilas 59000 Lille",
+     "12 rue des Lilas 59000 Lille"),
+    ("Bât 3 résidence les Pins 12 porte de Vincennes 75012 Paris",
+     "12 porte de Vincennes 75012 Paris"),
+    # Other ways of typing it.
+    ("Bât. 3 résidence les Pins 14 lotissement Bellevue Lille",
+     "14 lotissement Bellevue Lille"),
+    ("Appt n°3 villa Bellevue 14 lotissement Bellevue Lille",
+     "14 lotissement Bellevue Lille"),
+    ("APPT N° 12 VILLA BELLEVUE 14 LOTISSEMENT BELLEVUE LILLE",
+     "14 LOTISSEMENT BELLEVUE LILLE"),
+    ("Appt 12B résidence les Pins 14 lotissement Bellevue Lille",
+     "14 lotissement Bellevue Lille"),
+    # The number comes before "étage", not after.
+    ("3e étage 85 résidence les Pins 59000 Lille",
+     "85 résidence les Pins 59000 Lille"),
+    # After the address.
+    ("SARL Dupont 12 rue des Lilas bât 3 porte 4 59000 Lille",
+     "12 rue des Lilas bât 3 porte 4 59000 Lille"),
+    # No other number: keep this one.
+    ("Bât 3 résidence les Pins 59000 Lille", "3 résidence les Pins 59000 Lille"),
+    ("Immeuble 12 rue des Lilas 59000 Lille", "12 rue des Lilas 59000 Lille"),
+    ("Résidence la Porte 12 rue des Lilas Lille", "12 rue des Lilas Lille"),
+    ("12 porte de Vincennes 75012 Paris", "12 porte de Vincennes 75012 Paris"),
+    ("Escalier 4 59000 Lille", "Escalier 4 59000 Lille"),
+])
+def test_extract_address_after_the_number_of_a_building(query, expected):
+    assert extract_address(query) == expected
+
+
+@pytest.mark.parametrize("query,expected", [
     # Before a type of way, an adjective is part of the way.
     ("SARL Dupont 12 vieux chemin de Lyon", "12 vieux chemin de Lyon"),
     ("SARL Dupont 12 bis vieille route de Lyon", "12 bis vieille route de Lyon"),
