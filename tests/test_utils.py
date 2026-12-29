@@ -230,6 +230,9 @@ def test_extract_address_with_an_adjective(query, expected):
     (['241', 'r', 'de'], ['241', 'r', 'de']),
     (['120', 'r', 'renard'], ['120', 'r', 'renard']),
     (['241', 'r', 'rue'], ['241r', 'rue']),
+    (['12', '4', 'vents'], ['12', '4', 'vents']),
+    (['places', '1', '2', '3'], ['places', '1', '2', '3']),
+    (['4', '6', 'bis', 'avenue'], ['4', '6bis', 'avenue']),
     (['place', 'des', 'terreaux'], ['place', 'des', 'terreaux']),
     (['rue', 'du', 'bis'], ['rue', 'du', 'bis']),
     # Ordinal words are glued whatever follows (lieux-dits, untyped names…).
@@ -1003,6 +1006,8 @@ def test_cedex_code_of_another_department_lowers_the_score(grenoble):
     (["Rue Haute", "Rue des 4 Vents"], "4 vents", None),
     # The housenumber.
     ("Rue des 4 Vents", "4 rue des 4 vents", "4"),
+    ("Rue des 4 Vents", "4 4 vents", "4"),
+    ("Rue des 4 Vents", "6 4 vents", "6"),
     ("Rue du 6e Régiment d'Infanterie", "6 6e regiment infanterie", "6"),
     ("Rue des 2 Rues", "2 rue des 2 rues", "2"),
     ("Rue des 4 Vents", "4 rue des vents", "4"),

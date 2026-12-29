@@ -325,6 +325,9 @@ def glue_ordinal(tokens):
     previous = None
     for _, token, next_ in neighborhood(tokens):
         if next_ and token.isdigit() and len(token)<5:
+            if previous is not None:
+                # Two numbers in a row: "12 4 vents".
+                yield previous
             previous = token
             continue
         if previous is not None:
