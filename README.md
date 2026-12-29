@@ -45,20 +45,23 @@ PROCESSORS_PYPATHS = [
 
 ### Result processors
 
-Add `match_housenumber_before_letter` first, and replace default `make_labels` with
+Add `disambiguate_housenumber` first, and replace default `make_labels` with
 France-specific label formatting:
 
 ```python
 SEARCH_RESULT_PROCESSORS_PYPATHS = [
-    'addok_france.match_housenumber_before_letter',
+    'addok_france.disambiguate_housenumber',
     'addok.helpers.results.match_housenumber',
     'addok_france.make_labels',
     …,
 ]
 ```
 
-`match_housenumber_before_letter` tells whether a letter typed after the number
-belongs to the number or to the name of the street: "30 a traversa" is the number
-30A if the street has one, else the number 30 of "A Traversa". Without it, the
-number is not found in the second case, nor in "12 r grande" (12 Rue Grande).
+`disambiguate_housenumber` tells the housenumber from the name of the street:
+
+- a letter typed after the number: "30 a traversa" is the number 30A if the street
+  has one, else the number 30 of "A Traversa". Without it, the number is not found in
+  the second case, nor in "12 r grande" (12 Rue Grande);
+- a number of the name: "6 regiment infanterie" is "Rue du 6e Régiment d'Infanterie",
+  and not its number 6. "6 rue du 6e regiment" is still the number 6.
 
