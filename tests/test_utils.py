@@ -952,3 +952,41 @@ def test_postcode_of_an_arrondissement(query, expected, autocomplete):
     result = search(query, autocomplete=autocomplete)[0]
     assert str(result) == expected
     assert result.str_distance >= config.MATCH_THRESHOLD
+
+
+@pytest.fixture
+def grenoble():
+    for doc in (
+        {"id": "38185", "type": "municipality", "name": "Grenoble", "importance": 0.6},
+        {"id": "38185_1", "type": "street", "name": "Place de Verdun"},
+    ):
+        doc = {"city": "Grenoble", "postcode": "38000", "importance": 0.4, **doc}
+        process_documents(json.dumps({"_id": doc["id"], "lat": 45.18, "lon": 5.73, **doc}))
+    process_documents(json.dumps({
+        "id": "31555_1", "_id": "31555_1", "type": "street", "name": "Rue de Grenoble",
+        "city": "Toulouse", "postcode": "31500", "importance": 0.6,
+        "lat": 43.6, "lon": 1.47,
+        "housenumbers": {"38": {"id": "31555_1_38", "lat": 43.6, "lon": 1.47}},
+    }))
+
+
+@pytest.mark.parametrize("autocomplete", [True, False])
+@pytest.mark.parametrize("query, expected", [
+    ("38021 Grenoble Cedex 1", "Grenoble"),
+    ("38021 GRENOBLE CEDEX", "Grenoble"),
+    ("38021 Grenoble Cédex 1", "Grenoble"),
+    ("38000 Grenoble Cedex", "Grenoble"),
+    ("Grenoble Cedex 1", "Grenoble"),
+    ("Place de Verdun 38021 Grenoble Cedex 1", "Place de Verdun 38000 Grenoble"),
+])
+def test_cedex_does_not_lower_the_score(grenoble, query, expected, autocomplete):
+    result = search(query, autocomplete=autocomplete)[0]
+    # What is displayed does not depend on what is typed.
+    assert str(result) == expected
+    assert result.postcode == "38000"
+    assert result.str_distance >= config.MATCH_THRESHOLD
+
+
+def test_cedex_code_of_another_department_lowers_the_score(grenoble):
+    result = search("69021 Grenoble Cedex 1")[0]
+    assert result.str_distance < config.MATCH_THRESHOLD
