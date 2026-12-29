@@ -393,28 +393,48 @@ def remove_leading_zeros(s):
     return LEADING_ZEROS_PATTERN.sub(r"\g<1>", s)
 
 
+def is_number_of_name(query, number, names):
+    """
+    Is this number the one of the name, in "6 regiment infanterie" for "Rue du 6e
+    Régiment d'Infanterie"? The same word must follow it, maybe not typed in full.
+    Typed twice, the first one is the housenumber: "6 6e regiment infanterie".
+    """
+    number = rf"\b{re.escape(number.raw)}(?:er|ere|re|nd|nde|e|eme|ieme)?\b[ -]*"
+    typed = re.findall(number + "([a-z]*)", ascii(query), re.IGNORECASE)
+    if len(typed) != 1 or not typed[0]:
+        return False
+    return any(re.search(number + typed[0], ascii(n), re.IGNORECASE) for n in names)
+
+
 def disambiguate_housenumber(helper, result):
     """
+    Tell the housenumber from the name of the street, now that this name is known.
+
+    In "6 regiment infanterie", 6 belongs to "Rue du 6e Régiment d'Infanterie": do not
+    match the number 6 of this street, unless only housenumbers are wanted.
+
     Match the number 30 when "30 a traversa" is typed and the street is "A
     Traversa": the letter begins the name, it is not the end of the number. But if
     the street has a number 30A, it is the one wanted.
 
     "r" also stands for "rue": "12 r grande" is the number 12 of "Rue Grande".
 
-    It must run before addok.helpers.results.match_housenumber, which removes the
-    results without a matching number when only housenumbers are wanted.
+    It must run before addok.helpers.results.match_housenumber, which matches the
+    number, and removes the results without it when only housenumbers are wanted.
     """
     if not helper.check_housenumber or len(helper.housenumbers) != 1:
         return
     typed = helper.housenumbers[0]
+    names = result._rawattr("name")
+    if typed in result.housenumbers:
+        if not helper.only_housenumber and is_number_of_name(helper.query, typed, names):
+            del result.housenumbers[typed]
+        return
     match = NUMBER_AND_LETTER_PATTERN.fullmatch(typed.raw)
-    if not match or typed in result.housenumbers:
+    if not match:
         return
     number, letter = match.groups()
     beginning = "r(ue)?" if letter.lower() == "r" else letter
-    names = result._rawattr("name")
-    if not isinstance(names, (list, tuple)):
-        names = [names]
     if not any(re.match(rf"{beginning}\b", ascii(name), re.IGNORECASE) for name in names):
         return
     # Same processing as in addok.helpers.index.prepare_housenumbers.

@@ -990,3 +990,53 @@ def test_cedex_does_not_lower_the_score(grenoble, query, expected, autocomplete)
 def test_cedex_code_of_another_department_lowers_the_score(grenoble):
     result = search("69021 Grenoble Cedex 1")[0]
     assert result.str_distance < config.MATCH_THRESHOLD
+
+
+@pytest.mark.parametrize("autocomplete", [True, False])
+@pytest.mark.parametrize("name, typed, expected", [
+    # The number of the name.
+    ("Rue du 6e Régiment d'Infanterie", "6 regiment infanterie", None),
+    ("Rue du 6e Régiment d'Infanterie", "6 regiment infanterie troyes", None),
+    ("Rue de la 1ère Armée", "1 armee", None),
+    ("Rue des 4 Vents", "4 vents", None),
+    ("4 Vents", "4 vents", None),
+    (["Rue Haute", "Rue des 4 Vents"], "4 vents", None),
+    # The housenumber.
+    ("Rue des 4 Vents", "4 rue des 4 vents", "4"),
+    ("Rue du 6e Régiment d'Infanterie", "6 6e regiment infanterie", "6"),
+    ("Rue des 2 Rues", "2 rue des 2 rues", "2"),
+    ("Rue des 4 Vents", "4 rue des vents", "4"),
+    ("Rue des Vents", "4 vents", "4"),
+    ("Les Vents 4", "4 les vents", "4"),
+])
+def test_number_of_the_name_is_not_a_housenumber(name, typed, expected, autocomplete):
+    process_documents(json.dumps({
+        "id": "xxxx",
+        "_id": "yyyy",
+        "type": "street",
+        "name": name,
+        "city": "Troyes",
+        "lat": "49.32545",
+        "lon": "4.2565",
+        "housenumbers": {
+            number: {"lat": "48.325451", "lon": "2.25651"}
+            for number in ("1", "2", "4", "6")
+        },
+    }))
+    result = search(typed, autocomplete=autocomplete)[0]
+    assert result.housenumber == expected
+    assert result.type == ("housenumber" if expected else "street")
+
+
+def test_number_of_the_name_when_only_housenumbers_are_wanted():
+    process_documents(json.dumps({
+        "id": "xxxx",
+        "_id": "yyyy",
+        "type": "street",
+        "name": "Rue des 4 Vents",
+        "city": "Troyes",
+        "lat": "49.32545",
+        "lon": "4.2565",
+        "housenumbers": {"4": {"lat": "48.325451", "lon": "2.25651"}},
+    }))
+    assert search("4 vents", type="housenumber")[0].housenumber == "4"
