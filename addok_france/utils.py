@@ -434,6 +434,10 @@ ARRONDISSEMENT_POSTCODE_PATTERN = re.compile(r"(\d\d)0(0[1-9]|1\d|20)")
 ARRONDISSEMENT_NAME_PATTERN = re.compile(r"(.+) \d+(er|e) Arrondissement")
 
 
+# What was typed for the code and the word in "38021 Grenoble Cedex 1".
+CEDEX_PATTERN = re.compile(r"(?:(\d{5})\b.*)?\b(c[eé]dex(?: ?\d+)?)", re.IGNORECASE)
+
+
 def make_labels(helper, result):
     """
     Generate search labels for a result.
@@ -486,6 +490,9 @@ def make_labels(helper, result):
     if not isinstance(names, (list, tuple)):
         names = [names]
 
+    # There is no query in reverse.
+    cedex = CEDEX_PATTERN.search(getattr(helper, "query", ""))
+
     # Generate labels for each name x city x postcode combination
     for name, city, postcode in product(names, cities, postcodes):
         labels = []
@@ -507,3 +514,11 @@ def make_labels(helper, result):
                 label = "{} {}".format(label, city)
                 add(labels, label)
         result.labels.extend(labels)
+        if cedex:
+            # The data does not have these codes: write the label as in the query, so
+            # that they do not lower the score. A code only stands for a postcode of
+            # the same department.
+            code, word = cedex.groups()
+            if code and postcode and code[:2] == str(postcode)[:2]:
+                labels = [label.replace(str(postcode), code) for label in labels]
+            result.labels.extend("{} {}".format(label, word) for label in labels)
