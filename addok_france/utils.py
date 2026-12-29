@@ -393,7 +393,7 @@ def remove_leading_zeros(s):
     return LEADING_ZEROS_PATTERN.sub(r"\g<1>", s)
 
 
-def match_housenumber_before_letter(helper, result):
+def disambiguate_housenumber(helper, result):
     """
     Match the number 30 when "30 a traversa" is typed and the street is "A
     Traversa": the letter begins the name, it is not the end of the number. But if
