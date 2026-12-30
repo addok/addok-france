@@ -1,4 +1,4 @@
-## Unreleased
+## 1.3.0 (2026-12-30)
 
 The data must be imported again: some housenumbers are read differently.
 
