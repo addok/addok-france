@@ -19,7 +19,7 @@ abbreviations, and words that sound the same.
 
 ## Configuration
 
-The plugin does nothing by itself: add its steps to the [configuration file](https://addok.readthedocs.io/en/latest/config/) of addok. Here
+The plugin does nothing by itself: add its steps to the [configuration file](https://addok.org/docs/config/) of addok. Here
 they are, among the default ones:
 
 ```python
@@ -83,7 +83,7 @@ The steps of `PROCESSORS_PYPATHS` change the index: run `addok reset`, and impor
 ## More
 
 - [Changelog](https://github.com/addok/addok-france/blob/main/CHANGELOG.md)
-- [Documentation of addok](https://addok.readthedocs.io/en/latest/)
+- [Documentation of addok](https://addok.org/docs/)
 - Ask a question on the [forum](https://forum.geocommuns.fr/c/adresses/addok-le-geocodeur/17), in
   French or in English
 - Report a problem in the [issues of addok](https://github.com/addok/addok/issues)
